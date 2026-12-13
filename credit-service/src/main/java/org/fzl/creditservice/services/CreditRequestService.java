@@ -1,4 +1,3 @@
-
 package org.fzl.creditservice.services;
 
 import lombok.RequiredArgsConstructor;
@@ -11,6 +10,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import org.fzl.creditservice.exceptions.CreditRequestNotFoundException;
+import org.fzl.creditservice.exceptions.InvalidCreditRequestException;
+import org.fzl.creditservice.exceptions.CreditRequestConflictException;
 
 @Service
 @RequiredArgsConstructor
@@ -23,19 +25,19 @@ public class CreditRequestService {
     public CreditRequest submitRequest(CreditRequest request) {
 
         if (request.getClientId() == null) {
-            throw new IllegalArgumentException("Client ID is required");
+            throw new InvalidCreditRequestException("Client ID is required");
         }
 
         if (request.getAmount() == null ||
                 request.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException(
+            throw new InvalidCreditRequestException(
                     "Credit amount must be greater than zero"
             );
         }
 
         if (request.getDurationMonths() == null ||
                 request.getDurationMonths() <= 0) {
-            throw new IllegalArgumentException(
+            throw new InvalidCreditRequestException(
                     "Duration must be greater than zero"
             );
         }
@@ -68,7 +70,7 @@ public class CreditRequestService {
     public CreditRequest getRequestByReference(String reference) {
         return repository.findByReference(reference)
                 .orElseThrow(() ->
-                        new IllegalArgumentException(
+                        new CreditRequestNotFoundException(
                                 "Credit request not found: " + reference
                         )
                 );
@@ -121,7 +123,7 @@ public class CreditRequestService {
         CreditRequest request = getRequestByReference(reference);
 
         if (request.getStatus() != CreditStatus.PENDING) {
-            throw new IllegalStateException(
+            throw new CreditRequestConflictException(
                     "Only pending requests can be processed"
             );
         }
