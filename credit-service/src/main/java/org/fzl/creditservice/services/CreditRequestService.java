@@ -1,0 +1,136 @@
+
+package org.fzl.creditservice.services;
+
+import lombok.RequiredArgsConstructor;
+import org.fzl.creditservice.entities.CreditRequest;
+import org.fzl.creditservice.enums.CreditStatus;
+import org.fzl.creditservice.repositories.CreditRequestRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class CreditRequestService {
+
+    private final CreditRequestRepository repository;
+
+    // Submit a new credit request
+    public CreditRequest submitRequest(CreditRequest request) {
+
+        if (request.getClientId() == null) {
+            throw new IllegalArgumentException("Client ID is required");
+        }
+
+        if (request.getAmount() == null ||
+                request.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException(
+                    "Credit amount must be greater than zero"
+            );
+        }
+
+        if (request.getDurationMonths() == null ||
+                request.getDurationMonths() <= 0) {
+            throw new IllegalArgumentException(
+                    "Duration must be greater than zero"
+            );
+        }
+
+        request.setId(null);
+        request.setReference(null);
+        request.setStatus(CreditStatus.PENDING);
+        request.setCreatedAt(null);
+        request.setDecidedAt(null);
+        request.setAdvisorId(null);
+        request.setDecisionReason(null);
+
+        return repository.save(request);
+    }
+
+    // Retrieve all credit requests
+    @Transactional(readOnly = true)
+    public List<CreditRequest> getAllRequests() {
+        return repository.findAll();
+    }
+
+    // Retrieve requests belonging to one client
+    @Transactional(readOnly = true)
+    public List<CreditRequest> getRequestsByClient(Long clientId) {
+        return repository.findByClientId(clientId);
+    }
+
+    // Retrieve a request by its reference
+    @Transactional(readOnly = true)
+    public CreditRequest getRequestByReference(String reference) {
+        return repository.findByReference(reference)
+                .orElseThrow(() ->
+                        new IllegalArgumentException(
+                                "Credit request not found: " + reference
+                        )
+                );
+    }
+
+    // Retrieve requests by status
+    @Transactional(readOnly = true)
+    public List<CreditRequest> getRequestsByStatus(CreditStatus status) {
+        return repository.findByStatus(status);
+    }
+
+    // Accept a credit request
+    public CreditRequest acceptRequest(
+            String reference,
+            String advisorId,
+            String reason
+    ) {
+        return processDecision(
+                reference,
+                advisorId,
+                CreditStatus.ACCEPTED,
+                reason
+        );
+    }
+
+    // Reject a credit request
+    public CreditRequest rejectRequest(
+            String reference,
+            String advisorId,
+            String reason
+    ) {
+        return processDecision(
+                reference,
+                advisorId,
+                CreditStatus.REJECTED,
+                reason
+        );
+    }
+
+    private CreditRequest processDecision(
+            String reference,
+            String advisorId,
+            CreditStatus decision,
+            String reason
+    ) {
+        if (advisorId == null || advisorId.isBlank()) {
+            throw new IllegalArgumentException("Advisor ID is required");
+        }
+
+        CreditRequest request = getRequestByReference(reference);
+
+        if (request.getStatus() != CreditStatus.PENDING) {
+            throw new IllegalStateException(
+                    "Only pending requests can be processed"
+            );
+        }
+
+        request.setStatus(decision);
+        request.setAdvisorId(advisorId);
+        request.setDecidedAt(Instant.now());
+        request.setDecisionReason(reason);
+
+        return repository.save(request);
+    }
+}
