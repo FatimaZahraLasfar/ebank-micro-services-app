@@ -13,13 +13,34 @@ import java.util.List;
 import org.fzl.creditservice.exceptions.CreditRequestNotFoundException;
 import org.fzl.creditservice.exceptions.InvalidCreditRequestException;
 import org.fzl.creditservice.exceptions.CreditRequestConflictException;
-
+import org.fzl.creditservice.events.CreditEvent;
 @Service
 @RequiredArgsConstructor
 @Transactional
 public class CreditRequestService {
 
     private final CreditRequestRepository repository;
+    private final CreditEventPublisher eventPublisher;
+
+    private CreditEvent createEvent(
+            CreditRequest request,
+            String eventType
+    ) {
+        CreditEvent event = new CreditEvent();
+
+        event.setEventId(java.util.UUID.randomUUID().toString());
+        event.setEventType(eventType);
+        event.setReference(request.getReference());
+        event.setClientId(request.getClientId());
+        event.setAmount(request.getAmount());
+        event.setDurationMonths(request.getDurationMonths());
+        event.setStatus(request.getStatus());
+        event.setOccurredAt(Instant.now());
+        event.setAdvisorId(request.getAdvisorId());
+        event.setDecisionReason(request.getDecisionReason());
+
+        return event;
+    }
 
     // Submit a new credit request
     public CreditRequest submitRequest(CreditRequest request) {
@@ -50,7 +71,13 @@ public class CreditRequestService {
         request.setAdvisorId(null);
         request.setDecisionReason(null);
 
-        return repository.save(request);
+        CreditRequest savedRequest = repository.save(request);
+
+        eventPublisher.publish(
+                createEvent(savedRequest, "CREDIT_REQUEST_SUBMITTED")
+        );
+
+        return savedRequest;
     }
 
     // Retrieve all credit requests
@@ -133,6 +160,14 @@ public class CreditRequestService {
         request.setDecidedAt(Instant.now());
         request.setDecisionReason(reason);
 
-        return repository.save(request);
+        CreditRequest savedRequest = repository.save(request);
+
+        String eventType = decision == CreditStatus.ACCEPTED
+                ? "CREDIT_REQUEST_ACCEPTED"
+                : "CREDIT_REQUEST_REJECTED";
+
+        eventPublisher.publish(createEvent(savedRequest, eventType));
+
+        return savedRequest;
     }
 }
