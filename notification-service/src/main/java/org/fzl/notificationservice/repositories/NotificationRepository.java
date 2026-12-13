@@ -14,4 +14,6 @@ public interface NotificationRepository
     List<Notification> findByClientIdOrderByCreatedAtDesc(Long clientId);
 
     boolean existsByEventId(String eventId);
+
+    long countByClientId(Long clientId);
 }
