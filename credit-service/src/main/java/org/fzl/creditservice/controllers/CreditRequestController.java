@@ -3,11 +3,13 @@ package org.fzl.creditservice.controllers;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.fzl.creditservice.dto.AdvisorStatisticsDTO;
 import org.fzl.creditservice.dto.CreditDecisionDTO;
 import org.fzl.creditservice.dto.CreditRequestDTO;
 import org.fzl.creditservice.entities.CreditRequest;
 import org.fzl.creditservice.enums.CreditStatus;
 import org.fzl.creditservice.services.CreditRequestService;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -17,6 +19,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Instant;
 import java.util.List;
 
 @RestController
@@ -26,7 +29,6 @@ public class CreditRequestController {
 
     private final CreditRequestService creditRequestService;
 
-    // CLIENT: Submit a request using the authenticated client's ID.
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasRole('CLIENT')")
@@ -42,17 +44,12 @@ public class CreditRequestController {
         return creditRequestService.submitRequest(request);
     }
 
-    // ADVISOR: Retrieve all requests.
     @GetMapping
     @PreAuthorize("hasRole('ADVISOR')")
     public List<CreditRequest> getAllRequests() {
         return creditRequestService.getAllRequests();
     }
 
-    // CLIENT: Retrieve only their own requests.
-    // /my is the preferred endpoint.
-    // The old /client/{clientId} endpoint is retained for compatibility,
-    // but the supplied clientId is deliberately ignored.
     @GetMapping({"/my", "/client/{clientId}"})
     @PreAuthorize("hasRole('CLIENT')")
     public List<CreditRequest> getMyRequests(
@@ -62,8 +59,6 @@ public class CreditRequestController {
         return creditRequestService.getRequestsByClient(getClientId(jwt));
     }
 
-    // CLIENT: Retrieve own request.
-    // ADVISOR: Retrieve any request.
     @GetMapping("/{reference}")
     @PreAuthorize("hasAnyRole('CLIENT', 'ADVISOR')")
     public CreditRequest getRequestByReference(
@@ -92,7 +87,6 @@ public class CreditRequestController {
         return request;
     }
 
-    // ADVISOR: Retrieve requests by status.
     @GetMapping("/status/{status}")
     @PreAuthorize("hasRole('ADVISOR')")
     public List<CreditRequest> getRequestsByStatus(
@@ -101,8 +95,62 @@ public class CreditRequestController {
         return creditRequestService.getRequestsByStatus(status);
     }
 
-    // ADVISOR: Accept a request.
-    // Advisor identity comes from Keycloak, not the request body.
+    // ADVISOR: Filter requests by submission and decision periods.
+    @GetMapping("/advisor/requests")
+    @PreAuthorize("hasRole('ADVISOR')")
+    public List<CreditRequest> getAdvisorRequests(
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+            Instant submissionStart,
+
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+            Instant submissionEnd,
+
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+            Instant decisionStart,
+
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+            Instant decisionEnd) {
+
+        return creditRequestService.getRequestsForAdvisor(
+                submissionStart,
+                submissionEnd,
+                decisionStart,
+                decisionEnd
+        );
+    }
+
+    // ADVISOR: Retrieve statistics using the same date filters.
+    @GetMapping("/advisor/statistics")
+    @PreAuthorize("hasRole('ADVISOR')")
+    public AdvisorStatisticsDTO getAdvisorStatistics(
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+            Instant submissionStart,
+
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+            Instant submissionEnd,
+
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+            Instant decisionStart,
+
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+            Instant decisionEnd) {
+
+        return creditRequestService.getAdvisorStatistics(
+                submissionStart,
+                submissionEnd,
+                decisionStart,
+                decisionEnd
+        );
+    }
+
     @PutMapping("/{reference}/accept")
     @PreAuthorize("hasRole('ADVISOR')")
     public CreditRequest acceptRequest(
@@ -117,7 +165,6 @@ public class CreditRequestController {
         );
     }
 
-    // ADVISOR: Reject a request.
     @PutMapping("/{reference}/reject")
     @PreAuthorize("hasRole('ADVISOR')")
     public CreditRequest rejectRequest(
@@ -132,7 +179,6 @@ public class CreditRequestController {
         );
     }
 
-    // Extract the authenticated client's ID from the Keycloak JWT.
     private Long getClientId(Jwt jwt) {
 
         Object clientIdClaim = jwt.getClaim("clientId");
@@ -155,7 +201,6 @@ public class CreditRequestController {
         );
     }
 
-    // Extract the authenticated advisor's username from Keycloak.
     private String getAdvisorId(Jwt jwt) {
 
         String username = jwt.getClaimAsString("preferred_username");
