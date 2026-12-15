@@ -1,3 +1,4 @@
+
 package org.fzl.creditservice.controllers;
 
 import jakarta.validation.Valid;
@@ -8,7 +9,13 @@ import org.fzl.creditservice.entities.CreditRequest;
 import org.fzl.creditservice.enums.CreditStatus;
 import org.fzl.creditservice.services.CreditRequestService;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -19,70 +26,147 @@ public class CreditRequestController {
 
     private final CreditRequestService creditRequestService;
 
-    // Submit a new credit request
+    // CLIENT: Submit a request using the authenticated client's ID.
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole('CLIENT')")
     public CreditRequest submitRequest(
-            @Valid @RequestBody CreditRequestDTO dto) {
+            @Valid @RequestBody CreditRequestDTO dto,
+            @AuthenticationPrincipal Jwt jwt) {
 
         CreditRequest request = new CreditRequest();
-        request.setClientId(dto.getClientId());
+        request.setClientId(getClientId(jwt));
         request.setAmount(dto.getAmount());
         request.setDurationMonths(dto.getDurationMonths());
 
         return creditRequestService.submitRequest(request);
     }
 
-    // Retrieve all requests (advisor operation)
+    // ADVISOR: Retrieve all requests.
     @GetMapping
+    @PreAuthorize("hasRole('ADVISOR')")
     public List<CreditRequest> getAllRequests() {
         return creditRequestService.getAllRequests();
     }
 
-    // Retrieve requests by client
-    @GetMapping("/client/{clientId}")
-    public List<CreditRequest> getRequestsByClient(
-            @PathVariable Long clientId) {
-        return creditRequestService.getRequestsByClient(clientId);
+    // CLIENT: Retrieve only their own requests.
+    // /my is the preferred endpoint.
+    // The old /client/{clientId} endpoint is retained for compatibility,
+    // but the supplied clientId is deliberately ignored.
+    @GetMapping({"/my", "/client/{clientId}"})
+    @PreAuthorize("hasRole('CLIENT')")
+    public List<CreditRequest> getMyRequests(
+            @PathVariable(required = false) Long clientId,
+            @AuthenticationPrincipal Jwt jwt) {
+
+        return creditRequestService.getRequestsByClient(getClientId(jwt));
     }
 
-    // Retrieve a request by reference
+    // CLIENT: Retrieve own request.
+    // ADVISOR: Retrieve any request.
     @GetMapping("/{reference}")
+    @PreAuthorize("hasAnyRole('CLIENT', 'ADVISOR')")
     public CreditRequest getRequestByReference(
-            @PathVariable String reference) {
-        return creditRequestService.getRequestByReference(reference);
+            @PathVariable String reference,
+            @AuthenticationPrincipal Jwt jwt,
+            Authentication authentication) {
+
+        CreditRequest request =
+                creditRequestService.getRequestByReference(reference);
+
+        boolean isAdvisor = authentication.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .anyMatch("ROLE_ADVISOR"::equals);
+
+        if (!isAdvisor) {
+            Long authenticatedClientId = getClientId(jwt);
+
+            if (!authenticatedClientId.equals(request.getClientId())) {
+                throw new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Credit request not found"
+                );
+            }
+        }
+
+        return request;
     }
 
-    // Retrieve requests by status
+    // ADVISOR: Retrieve requests by status.
     @GetMapping("/status/{status}")
+    @PreAuthorize("hasRole('ADVISOR')")
     public List<CreditRequest> getRequestsByStatus(
             @PathVariable CreditStatus status) {
+
         return creditRequestService.getRequestsByStatus(status);
     }
 
-    // Accept a request
+    // ADVISOR: Accept a request.
+    // Advisor identity comes from Keycloak, not the request body.
     @PutMapping("/{reference}/accept")
+    @PreAuthorize("hasRole('ADVISOR')")
     public CreditRequest acceptRequest(
             @PathVariable String reference,
-            @Valid @RequestBody CreditDecisionDTO dto) {
+            @Valid @RequestBody CreditDecisionDTO dto,
+            @AuthenticationPrincipal Jwt jwt) {
 
         return creditRequestService.acceptRequest(
                 reference,
-                dto.getAdvisorId(),
+                getAdvisorId(jwt),
                 dto.getReason()
         );
     }
 
-    // Reject a request
+    // ADVISOR: Reject a request.
     @PutMapping("/{reference}/reject")
+    @PreAuthorize("hasRole('ADVISOR')")
     public CreditRequest rejectRequest(
             @PathVariable String reference,
-            @Valid @RequestBody CreditDecisionDTO dto) {
+            @Valid @RequestBody CreditDecisionDTO dto,
+            @AuthenticationPrincipal Jwt jwt) {
 
         return creditRequestService.rejectRequest(
                 reference,
-                dto.getAdvisorId(),
+                getAdvisorId(jwt),
                 dto.getReason()
         );
+    }
+
+    // Extract the authenticated client's ID from the Keycloak JWT.
+    private Long getClientId(Jwt jwt) {
+
+        Object clientIdClaim = jwt.getClaim("clientId");
+
+        try {
+            if (clientIdClaim instanceof Number number) {
+                return number.longValue();
+            }
+
+            if (clientIdClaim instanceof String value) {
+                return Long.parseLong(value);
+            }
+        } catch (NumberFormatException ignored) {
+            // Handled below.
+        }
+
+        throw new ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "Authenticated user has no valid clientId"
+        );
+    }
+
+    // Extract the authenticated advisor's username from Keycloak.
+    private String getAdvisorId(Jwt jwt) {
+
+        String username = jwt.getClaimAsString("preferred_username");
+
+        if (username == null || username.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Advisor identity is missing"
+            );
+        }
+
+        return username;
     }
 }
