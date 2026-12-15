@@ -1,6 +1,5 @@
 package org.fzl.creditservice.dto;
 
-import jakarta.validation.constraints.NotBlank;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -8,7 +7,8 @@ import lombok.Setter;
 @Setter
 public class CreditDecisionDTO {
 
-    @NotBlank(message = "Advisor ID is required")
+    // Retained for backward compatibility.
+    // The server must ignore this value and use the authenticated JWT.
     private String advisorId;
 
     private String reason;

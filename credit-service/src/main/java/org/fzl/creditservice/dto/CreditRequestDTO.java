@@ -11,8 +11,6 @@ import java.math.BigDecimal;
 @Getter
 @Setter
 public class CreditRequestDTO {
-
-    @NotNull(message = "Client ID is required")
     private Long clientId;
 
     @NotNull(message = "Amount is required")
