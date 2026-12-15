@@ -1,19 +1,24 @@
+
 package org.fzl.creditservice.services;
 
 import lombok.RequiredArgsConstructor;
+import org.fzl.creditservice.dto.AdvisorStatisticsDTO;
 import org.fzl.creditservice.entities.CreditRequest;
 import org.fzl.creditservice.enums.CreditStatus;
+import org.fzl.creditservice.events.CreditEvent;
+import org.fzl.creditservice.exceptions.CreditRequestConflictException;
+import org.fzl.creditservice.exceptions.CreditRequestNotFoundException;
+import org.fzl.creditservice.exceptions.InvalidCreditRequestException;
 import org.fzl.creditservice.repositories.CreditRequestRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import org.fzl.creditservice.exceptions.CreditRequestNotFoundException;
-import org.fzl.creditservice.exceptions.InvalidCreditRequestException;
-import org.fzl.creditservice.exceptions.CreditRequestConflictException;
-import org.fzl.creditservice.events.CreditEvent;
+import java.util.UUID;
+
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -28,7 +33,7 @@ public class CreditRequestService {
     ) {
         CreditEvent event = new CreditEvent();
 
-        event.setEventId(java.util.UUID.randomUUID().toString());
+        event.setEventId(UUID.randomUUID().toString());
         event.setEventType(eventType);
         event.setReference(request.getReference());
         event.setClientId(request.getClientId());
@@ -42,7 +47,6 @@ public class CreditRequestService {
         return event;
     }
 
-    // Submit a new credit request
     public CreditRequest submitRequest(CreditRequest request) {
 
         if (request.getClientId() == null) {
@@ -80,19 +84,16 @@ public class CreditRequestService {
         return savedRequest;
     }
 
-    // Retrieve all credit requests
     @Transactional(readOnly = true)
     public List<CreditRequest> getAllRequests() {
         return repository.findAll();
     }
 
-    // Retrieve requests belonging to one client
     @Transactional(readOnly = true)
     public List<CreditRequest> getRequestsByClient(Long clientId) {
         return repository.findByClientId(clientId);
     }
 
-    // Retrieve a request by its reference
     @Transactional(readOnly = true)
     public CreditRequest getRequestByReference(String reference) {
         return repository.findByReference(reference)
@@ -103,13 +104,89 @@ public class CreditRequestService {
                 );
     }
 
-    // Retrieve requests by status
     @Transactional(readOnly = true)
     public List<CreditRequest> getRequestsByStatus(CreditStatus status) {
         return repository.findByStatus(status);
     }
 
-    // Accept a credit request
+    @Transactional(readOnly = true)
+    public List<CreditRequest> getRequestsForAdvisor(
+            Instant submissionStart,
+            Instant submissionEnd,
+            Instant decisionStart,
+            Instant decisionEnd
+    ) {
+        validateDateRange(submissionStart, submissionEnd, "submission");
+        validateDateRange(decisionStart, decisionEnd, "decision");
+
+        return repository.findForAdvisor(
+                submissionStart,
+                submissionEnd,
+                decisionStart,
+                decisionEnd
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public AdvisorStatisticsDTO getAdvisorStatistics(
+            Instant submissionStart,
+            Instant submissionEnd,
+            Instant decisionStart,
+            Instant decisionEnd
+    ) {
+        List<CreditRequest> requests = getRequestsForAdvisor(
+                submissionStart,
+                submissionEnd,
+                decisionStart,
+                decisionEnd
+        );
+
+        long pending = requests.stream()
+                .filter(r -> r.getStatus() == CreditStatus.PENDING)
+                .count();
+
+        long accepted = requests.stream()
+                .filter(r -> r.getStatus() == CreditStatus.ACCEPTED)
+                .count();
+
+        long rejected = requests.stream()
+                .filter(r -> r.getStatus() == CreditStatus.REJECTED)
+                .count();
+
+        List<CreditRequest> processedRequests = requests.stream()
+                .filter(r -> r.getDecidedAt() != null)
+                .toList();
+
+        double averageProcessingTimeHours = processedRequests.stream()
+                .mapToLong(r -> Duration.between(
+                        r.getCreatedAt(),
+                        r.getDecidedAt()
+                ).toSeconds())
+                .average()
+                .orElse(0.0) / 3600.0;
+
+        return new AdvisorStatisticsDTO(
+                requests.size(),
+                pending,
+                accepted,
+                rejected,
+                processedRequests.size(),
+                averageProcessingTimeHours
+        );
+    }
+
+    private void validateDateRange(
+            Instant start,
+            Instant end,
+            String rangeName
+    ) {
+        if (start != null && end != null && start.isAfter(end)) {
+            throw new InvalidCreditRequestException(
+                    "The " + rangeName + " start date must be before or equal to its end date"
+            );
+        }
+    }
+
     public CreditRequest acceptRequest(
             String reference,
             String advisorId,
@@ -123,7 +200,6 @@ public class CreditRequestService {
         );
     }
 
-    // Reject a credit request
     public CreditRequest rejectRequest(
             String reference,
             String advisorId,
