@@ -1,4 +1,3 @@
-
 package org.fzl.notificationservice.config;
 
 import java.util.ArrayList;
@@ -8,7 +7,6 @@ import java.util.Map;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.convert.converter.Converter;
-import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -40,31 +38,34 @@ public class SecurityConfig {
     }
 
     @Bean
-    public Converter<Jwt, ? extends AbstractAuthenticationToken> jwtAuthenticationConverter() {
-        return jwt -> {
-            Collection<GrantedAuthority> authorities = new ArrayList<>();
+    public Converter<Jwt, JwtAuthenticationToken> jwtAuthenticationConverter() {
+        return new Converter<Jwt, JwtAuthenticationToken>() {
+            @Override
+            public JwtAuthenticationToken convert(Jwt jwt) {
+                Collection<GrantedAuthority> authorities = new ArrayList<>();
 
-            Map<String, Object> realmAccess = jwt.getClaim("realm_access");
+                Map<String, Object> realmAccess = jwt.getClaim("realm_access");
 
-            if (realmAccess != null) {
-                Object rolesObject = realmAccess.get("roles");
+                if (realmAccess != null) {
+                    Object rolesObject = realmAccess.get("roles");
 
-                if (rolesObject instanceof Collection<?> roles) {
-                    for (Object role : roles) {
-                        if (role instanceof String roleName) {
-                            authorities.add(
-                                    new SimpleGrantedAuthority("ROLE_" + roleName)
-                            );
+                    if (rolesObject instanceof Collection<?> roles) {
+                        for (Object role : roles) {
+                            if (role instanceof String roleName) {
+                                authorities.add(
+                                        new SimpleGrantedAuthority("ROLE_" + roleName)
+                                );
+                            }
                         }
                     }
                 }
-            }
 
-            return new JwtAuthenticationToken(
-                    jwt,
-                    authorities,
-                    jwt.getClaimAsString("preferred_username")
-            );
+                return new JwtAuthenticationToken(
+                        jwt,
+                        authorities,
+                        jwt.getClaimAsString("preferred_username")
+                );
+            }
         };
     }
 }
