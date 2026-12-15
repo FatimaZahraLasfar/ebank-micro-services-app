@@ -1,3 +1,4 @@
+
 package org.fzl.notificationservice.services;
 
 import lombok.RequiredArgsConstructor;
@@ -7,7 +8,6 @@ import org.fzl.notificationservice.entities.Notification;
 import org.fzl.notificationservice.repositories.NotificationRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -15,8 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class NotificationService {
 
     private final NotificationRepository notificationRepository;
+    private final NotificationPersistenceService persistenceService;
 
-    @Transactional
     public void processCreditEvent(CreditEventDTO event) {
 
         if (event.getEventId() == null || event.getEventId().isBlank()) {
@@ -76,7 +76,8 @@ public class NotificationService {
                 .build();
 
         try {
-            notificationRepository.saveAndFlush(notification);
+            persistenceService.save(notification);
+
             log.info("Notification saved for client {} and event {}",
                     event.getClientId(), event.getEventId());
 
