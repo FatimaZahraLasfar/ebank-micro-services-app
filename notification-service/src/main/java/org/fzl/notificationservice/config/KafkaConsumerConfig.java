@@ -1,5 +1,6 @@
-
 package org.fzl.notificationservice.config;
+
+import java.time.Duration;
 
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.common.TopicPartition;
@@ -37,12 +38,17 @@ public class KafkaConsumerConfig {
                                 )
                 );
 
+        // Detect failed DLT publications.
+        recoverer.setFailIfSendResultIsError(true);
+        recoverer.setWaitForSendResultTimeout(Duration.ofSeconds(10));
+
         DefaultErrorHandler errorHandler =
                 new DefaultErrorHandler(
                         recoverer,
                         new FixedBackOff(1000L, 3L)
                 );
 
+        // Invalid events are sent directly to the DLT.
         errorHandler.addNotRetryableExceptions(
                 IllegalArgumentException.class
         );
