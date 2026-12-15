@@ -1,5 +1,17 @@
-
 services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.3.3
+    container_name: ebank-keycloak
+    command: start-dev
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    ports:
+      - "8080:8080"
+    volumes:
+      - keycloak_data:/opt/keycloak/data
+    restart: unless-stopped
+
   kafka:
     image: apache/kafka:4.1.1
     container_name: ebank-kafka
@@ -37,3 +49,5 @@ services:
 volumes:
   kafka_data:
     name: ebank_kafka_data
+  keycloak_data:
+    name: ebank_keycloak_data
