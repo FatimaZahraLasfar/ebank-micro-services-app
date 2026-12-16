@@ -6,11 +6,15 @@ import lombok.RequiredArgsConstructor;
 import org.fzl.customerservice.dto.TelegramLinkRequest;
 import org.fzl.customerservice.dto.TelegramLinkResponse;
 import org.fzl.customerservice.service.TelegramLinkService;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.Map;
 
 @RestController
@@ -18,6 +22,9 @@ import java.util.Map;
 public class TelegramLinkController {
 
     private final TelegramLinkService telegramLinkService;
+
+    @Value("${app.internal.token}")
+    private String internalToken;
 
     @PostMapping("/telegram/link-code")
     public ResponseEntity<Map<String, String>> generateCode(
@@ -47,7 +54,15 @@ public class TelegramLinkController {
 
     @PostMapping("/internal/telegram/link")
     public ResponseEntity<TelegramLinkResponse> linkAccount(
+            @RequestHeader(
+                    value = "X-Internal-Token",
+                    required = false
+            ) String suppliedToken,
             @Valid @RequestBody TelegramLinkRequest request) {
+
+        if (!isValidInternalToken(suppliedToken)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
 
         Long customerId = telegramLinkService.linkTelegramAccount(
                 request.code(),
@@ -59,6 +74,18 @@ public class TelegramLinkController {
                         "Telegram account linked successfully",
                         customerId
                 )
+        );
+    }
+
+    private boolean isValidInternalToken(String suppliedToken) {
+        if (suppliedToken == null || internalToken == null
+                || internalToken.isBlank()) {
+            return false;
+        }
+
+        return MessageDigest.isEqual(
+                internalToken.getBytes(StandardCharsets.UTF_8),
+                suppliedToken.getBytes(StandardCharsets.UTF_8)
         );
     }
 }
