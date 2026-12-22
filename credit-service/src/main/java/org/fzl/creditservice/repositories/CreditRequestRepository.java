@@ -24,6 +24,10 @@ public interface CreditRequestRepository
             CreditStatus status
     );
 
+    Optional<CreditRequest> findByTelegramSubmissionId(
+            String telegramSubmissionId
+    );
+
     boolean existsByReference(String reference);
 
     @Query("""
