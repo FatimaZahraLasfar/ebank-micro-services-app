@@ -49,6 +49,9 @@ public class CreditRequest {
     @Column(length = 1000)
     private String decisionReason;
 
+    @Column(name = "telegram_submission_id", unique = true)
+    private String telegramSubmissionId;
+
     @PrePersist
     public void prePersist() {
         if (reference == null) {
