@@ -27,8 +27,8 @@ public class TelegramBot implements SpringLongPollingBot, LongPollingUpdateConsu
     private final RestClient customerServiceClient;
 
     public TelegramBot(
-            @Value("${telegram.token}") String botToken,
-            @Value("${app.internal.token}") String internalToken,
+            @Value("${TELEGRAM_BOT_TOKEN}") String botToken,
+            @Value("${INTERNAL_SERVICE_TOKEN}") String internalToken,
             EBankAIAgent agent,
             RestClient.Builder restClientBuilder) {
 
