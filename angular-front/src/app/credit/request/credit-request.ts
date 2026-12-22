@@ -1,4 +1,5 @@
-import { Component, inject } from '@angular/core';
+
+import { Component, ChangeDetectorRef, inject } from '@angular/core';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
 import { CreditService } from '../../services/credit.service';
 
@@ -11,6 +12,7 @@ import { CreditService } from '../../services/credit.service';
 export class CreditRequestComponent {
   private readonly fb = inject(FormBuilder);
   private readonly creditService = inject(CreditService);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   isSubmitting = false;
   successMessage = '';
@@ -31,21 +33,29 @@ export class CreditRequestComponent {
     }
 
     this.isSubmitting = true;
+    this.cdr.markForCheck();
 
     this.creditService.submitRequest(this.requestForm.getRawValue()).subscribe({
       next: (request) => {
         this.successMessage =
           `Your request was submitted successfully. Reference: ${request.reference}`;
+
         this.requestForm.reset({
           amount: 10000,
           durationMonths: 12
         });
+
         this.isSubmitting = false;
+        this.cdr.markForCheck();
       },
       error: (error) => {
+        console.error('Credit request submission failed:', error);
+
         this.errorMessage =
           error.error?.message || 'Unable to submit your request. Please try again.';
+
         this.isSubmitting = false;
+        this.cdr.markForCheck();
       }
     });
   }
