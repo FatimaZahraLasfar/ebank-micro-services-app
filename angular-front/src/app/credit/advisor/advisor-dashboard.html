@@ -1,0 +1,226 @@
+<div class="container-fluid py-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <h2 class="fw-bold mb-1">Credit Management</h2>
+      <p class="text-muted mb-0">Review applications, monitor performance and record decisions.</p>
+    </div>
+    <button class="btn btn-outline-primary" type="button"
+            (click)="loadDashboard()" [disabled]="isLoading || isProcessing">
+      <i class="bi bi-arrow-clockwise me-1"></i> Refresh
+    </button>
+  </div>
+
+  @if (errorMessage) {
+    <div class="alert alert-danger alert-dismissible" role="alert">
+      {{ errorMessage }}
+      <button type="button" class="btn-close" aria-label="Close"
+              (click)="errorMessage = ''"></button>
+    </div>
+  }
+  @if (successMessage) {
+    <div class="alert alert-success alert-dismissible" role="alert">
+      {{ successMessage }}
+      <button type="button" class="btn-close" aria-label="Close"
+              (click)="successMessage = ''"></button>
+    </div>
+  }
+
+  <section class="row g-3 mb-4">
+    <div class="col-6 col-xl-2">
+      <div class="card metric-card h-100"><div class="card-body">
+        <div class="metric-label">Total requests</div>
+        <div class="metric-value">{{ statistics.totalRequests }}</div>
+      </div></div>
+    </div>
+    <div class="col-6 col-xl-2">
+      <div class="card metric-card h-100"><div class="card-body">
+        <div class="metric-label">Pending</div>
+        <div class="metric-value text-warning">{{ statistics.pendingRequests }}</div>
+      </div></div>
+    </div>
+    <div class="col-6 col-xl-2">
+      <div class="card metric-card h-100"><div class="card-body">
+        <div class="metric-label">Accepted</div>
+        <div class="metric-value text-success">{{ statistics.acceptedRequests }}</div>
+      </div></div>
+    </div>
+    <div class="col-6 col-xl-2">
+      <div class="card metric-card h-100"><div class="card-body">
+        <div class="metric-label">Rejected</div>
+        <div class="metric-value text-danger">{{ statistics.rejectedRequests }}</div>
+      </div></div>
+    </div>
+    <div class="col-6 col-xl-2">
+      <div class="card metric-card h-100"><div class="card-body">
+        <div class="metric-label">Processed</div>
+        <div class="metric-value">{{ statistics.processedRequests }}</div>
+      </div></div>
+    </div>
+    <div class="col-6 col-xl-2">
+      <div class="card metric-card h-100"><div class="card-body">
+        <div class="metric-label">Avg. processing</div>
+        <div class="metric-value">{{ statistics.averageProcessingTimeHours | number:'1.1-2' }}<small> h</small></div>
+      </div></div>
+    </div>
+  </section>
+
+  <section class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3">
+      <h5 class="mb-0">Filter requests by period</h5>
+    </div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-6 col-xl-3">
+          <label class="form-label" for="submissionStart">Submission from</label>
+          <input id="submissionStart" class="form-control" type="datetime-local"
+                 [(ngModel)]="submissionStart">
+        </div>
+        <div class="col-md-6 col-xl-3">
+          <label class="form-label" for="submissionEnd">Submission to</label>
+          <input id="submissionEnd" class="form-control" type="datetime-local"
+                 [(ngModel)]="submissionEnd">
+        </div>
+        <div class="col-md-6 col-xl-3">
+          <label class="form-label" for="decisionStart">Decision from</label>
+          <input id="decisionStart" class="form-control" type="datetime-local"
+                 [(ngModel)]="decisionStart">
+        </div>
+        <div class="col-md-6 col-xl-3">
+          <label class="form-label" for="decisionEnd">Decision to</label>
+          <input id="decisionEnd" class="form-control" type="datetime-local"
+                 [(ngModel)]="decisionEnd">
+        </div>
+      </div>
+      <div class="d-flex flex-wrap gap-2 mt-3">
+        <button class="btn btn-primary" type="button"
+                (click)="loadDashboard()" [disabled]="isLoading">
+          Apply filters
+        </button>
+        <button class="btn btn-outline-secondary" type="button"
+                (click)="clearFilters()" [disabled]="isLoading">
+          Clear filters
+        </button>
+      </div>
+    </div>
+  </section>
+
+  @if (selectedRequest; as selected) {
+    <section class="card border-primary shadow-sm mb-4">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">
+          {{ decision === 'ACCEPTED' ? 'Accept' : 'Reject' }} {{ selected.reference }}
+        </h5>
+        <button type="button" class="btn-close" aria-label="Cancel"
+                (click)="cancelDecision()" [disabled]="isProcessing"></button>
+      </div>
+      <div class="card-body">
+        <p class="text-muted">
+          Client #{{ selected.clientId }} ·
+          {{ selected.amount | number:'1.2-2' }} MAD ·
+          {{ selected.durationMonths }} months
+        </p>
+        <label for="decisionReason" class="form-label">Decision reason</label>
+        <textarea id="decisionReason" class="form-control" rows="3"
+                  maxlength="1000" [(ngModel)]="decisionReason"
+                  placeholder="Explain the reason for this decision"></textarea>
+        <div class="d-flex gap-2 mt-3">
+          <button class="btn"
+                  [class.btn-success]="decision === 'ACCEPTED'"
+                  [class.btn-danger]="decision === 'REJECTED'"
+                  type="button" (click)="confirmDecision()"
+                  [disabled]="isProcessing || !decisionReason.trim()">
+            @if (isProcessing) {
+              <span class="spinner-border spinner-border-sm me-2"></span>
+              Saving...
+            } @else {
+              Confirm {{ decision === 'ACCEPTED' ? 'acceptance' : 'rejection' }}
+            }
+          </button>
+          <button class="btn btn-outline-secondary" type="button"
+                  (click)="cancelDecision()" [disabled]="isProcessing">
+            Cancel
+          </button>
+        </div>
+      </div>
+    </section>
+  }
+
+  <section class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+      <h5 class="mb-0">Credit applications</h5>
+      <span class="badge text-bg-secondary">{{ requests.length }} results</span>
+    </div>
+
+    @if (isLoading) {
+      <div class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+        <p class="text-muted mt-2 mb-0">Loading advisor data...</p>
+      </div>
+    } @else if (requests.length === 0) {
+      <div class="text-center text-muted py-5">
+        <i class="bi bi-inbox display-5"></i>
+        <p class="mt-2 mb-0">No credit requests match these filters.</p>
+      </div>
+    } @else {
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Reference</th>
+              <th>Client</th>
+              <th>Amount</th>
+              <th>Duration</th>
+              <th>Submitted</th>
+              <th>Status</th>
+              <th>Decision details</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (request of requests; track request.reference) {
+              <tr>
+                <td class="fw-semibold text-nowrap">{{ request.reference }}</td>
+                <td>#{{ request.clientId }}</td>
+                <td class="text-nowrap">{{ request.amount | number:'1.2-2' }} MAD</td>
+                <td>{{ request.durationMonths }} mo.</td>
+                <td class="text-nowrap">{{ request.createdAt | date:'short' }}</td>
+                <td>
+                  <span class="badge" [class]="statusClass(request.status)">
+                    {{ request.status }}
+                  </span>
+                </td>
+                <td>
+                  @if (request.decidedAt) {
+                    <div>{{ request.decidedAt | date:'short' }}</div>
+                    <small class="text-muted">
+                      {{ request.advisorId || 'Advisor' }}
+                      @if (request.decisionReason) { · {{ request.decisionReason }} }
+                    </small>
+                  } @else {
+                    <span class="text-muted">Awaiting review</span>
+                  }
+                </td>
+                <td class="text-end text-nowrap">
+                  @if (request.status === 'PENDING') {
+                    <button class="btn btn-sm btn-success me-1" type="button"
+                            (click)="openDecision(request, 'ACCEPTED')"
+                            [disabled]="isProcessing">
+                      Accept
+                    </button>
+                    <button class="btn btn-sm btn-outline-danger" type="button"
+                            (click)="openDecision(request, 'REJECTED')"
+                            [disabled]="isProcessing">
+                      Reject
+                    </button>
+                  } @else {
+                    <span class="text-muted small">Processed</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</div>
