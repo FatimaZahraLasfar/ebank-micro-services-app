@@ -1,0 +1,98 @@
+<div class="container py-3">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h2 class="fw-bold mb-1">My Credit Requests</h2>
+      <p class="text-muted mb-0">Track your credit applications and decisions.</p>
+    </div>
+    <button class="btn btn-outline-primary"
+            (click)="loadRequests()"
+            [disabled]="isLoading">
+      <i class="bi bi-arrow-clockwise me-1"></i> Refresh
+    </button>
+  </div>
+
+  @if (isLoading) {
+    <div class="text-center py-5">
+      <div class="spinner-border text-primary"></div>
+      <p class="text-muted mt-2">Loading your requests...</p>
+    </div>
+  } @else if (errorMessage) {
+    <div class="alert alert-danger">{{ errorMessage }}</div>
+  } @else if (requests.length === 0) {
+    <div class="card border-0 shadow-sm text-center p-5">
+      <i class="bi bi-file-earmark-text display-4 text-muted"></i>
+      <h5 class="mt-3">No credit requests yet</h5>
+      <p class="text-muted">Your submitted applications will appear here.</p>
+      <a routerLink="/credit/request" class="btn btn-primary mx-auto">
+        Submit a Credit Request
+      </a>
+    </div>
+  } @else {
+    <div class="row g-3 mb-4">
+      <div class="col-md-4">
+        <div class="card shadow-sm border-0 p-3">
+          <small class="text-muted">Total requests</small>
+          <h3 class="fw-bold mb-0">{{ requests.length }}</h3>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card shadow-sm border-0 p-3">
+          <small class="text-muted">Pending</small>
+          <h3 class="fw-bold text-warning mb-0">
+            {{ requests.filter(r => r.status === 'PENDING').length }}
+          </h3>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card shadow-sm border-0 p-3">
+          <small class="text-muted">Processed</small>
+          <h3 class="fw-bold text-success mb-0">
+            {{ requests.filter(r => r.status !== 'PENDING').length }}
+          </h3>
+        </div>
+      </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Reference</th>
+              <th>Amount</th>
+              <th>Duration</th>
+              <th>Submitted</th>
+              <th>Status</th>
+              <th>Decision</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (request of requests; track request.reference) {
+              <tr>
+                <td class="fw-semibold">{{ request.reference }}</td>
+                <td>{{ request.amount | number:'1.2-2' }} MAD</td>
+                <td>{{ request.durationMonths }} months</td>
+                <td>{{ request.createdAt | date:'mediumDate' }}</td>
+                <td>
+                  <span class="badge" [class]="statusClass(request.status)">
+                    {{ request.status }}
+                  </span>
+                </td>
+                <td>
+                  @if (request.status === 'PENDING') {
+                    <span class="text-muted">Awaiting review</span>
+                  } @else {
+                    <div>{{ request.decidedAt | date:'mediumDate' }}</div>
+                    @if (request.decisionReason) {
+                      <small class="text-muted">{{ request.decisionReason }}</small>
+                    }
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+</div>
