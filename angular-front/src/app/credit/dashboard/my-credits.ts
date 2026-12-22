@@ -1,8 +1,10 @@
-import { Component, OnInit, inject } from '@angular/core';
+
+import { Component, OnInit, ChangeDetectorRef, inject } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { CreditService } from '../../services/credit.service';
 import { CreditRequest } from '../../model/credit.model';
-import { RouterLink } from '@angular/router';
+
 @Component({
   selector: 'app-my-credits',
   imports: [DatePipe, DecimalPipe, RouterLink],
@@ -11,17 +13,18 @@ import { RouterLink } from '@angular/router';
 })
 export class MyCreditsComponent implements OnInit {
   private readonly creditService = inject(CreditService);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   requests: CreditRequest[] = [];
   isLoading = true;
   errorMessage = '';
 
   get pendingCount(): number {
-    return this.requests.filter(request => request.status === 'PENDING').length;
+    return this.requests.filter(r => r.status === 'PENDING').length;
   }
 
   get processedCount(): number {
-    return this.requests.filter(request => request.status !== 'PENDING').length;
+    return this.requests.filter(r => r.status !== 'PENDING').length;
   }
 
   ngOnInit(): void {
@@ -31,16 +34,22 @@ export class MyCreditsComponent implements OnInit {
   loadRequests(): void {
     this.isLoading = true;
     this.errorMessage = '';
+    this.cdr.markForCheck();
 
     this.creditService.getMyRequests().subscribe({
       next: (requests) => {
         this.requests = requests;
         this.isLoading = false;
+        this.cdr.markForCheck();
       },
       error: (error) => {
+        console.error('Failed to load credit requests:', error);
+
         this.errorMessage =
           error.error?.message || 'Unable to load your credit requests.';
+
         this.isLoading = false;
+        this.cdr.markForCheck();
       }
     });
   }
