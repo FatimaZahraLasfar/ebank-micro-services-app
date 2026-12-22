@@ -1,0 +1,85 @@
+<div class="container py-4">
+  <div class="card shadow-sm mx-auto request-card">
+    <div class="card-header bg-primary text-white p-3">
+      <h4 class="mb-1">New Credit Request</h4>
+      <p class="mb-0 small">Complete the form to submit your application.</p>
+    </div>
+
+    <div class="card-body p-4">
+      @if (successMessage) {
+        <div class="alert alert-success" role="alert">
+          {{ successMessage }}
+        </div>
+      }
+
+      @if (errorMessage) {
+        <div class="alert alert-danger" role="alert">
+          {{ errorMessage }}
+        </div>
+      }
+
+      <form [formGroup]="requestForm" (ngSubmit)="submit()">
+        <div class="mb-3">
+          <label for="amount" class="form-label">Credit amount</label>
+          <div class="input-group">
+            <input
+              id="amount"
+              type="number"
+              class="form-control"
+              formControlName="amount"
+              min="0.01"
+              step="0.01"
+              placeholder="Enter the requested amount"
+            />
+            <span class="input-group-text">MAD</span>
+          </div>
+
+          @if (requestForm.controls.amount.touched &&
+               requestForm.controls.amount.invalid) {
+            <div class="text-danger small mt-1">
+              Please enter an amount greater than zero.
+            </div>
+          }
+        </div>
+
+        <div class="mb-4">
+          <label for="durationMonths" class="form-label">
+            Repayment duration
+          </label>
+          <div class="input-group">
+            <input
+              id="durationMonths"
+              type="number"
+              class="form-control"
+              formControlName="durationMonths"
+              min="1"
+              step="1"
+              placeholder="Enter duration"
+            />
+            <span class="input-group-text">Months</span>
+          </div>
+
+          @if (requestForm.controls.durationMonths.touched &&
+               requestForm.controls.durationMonths.invalid) {
+            <div class="text-danger small mt-1">
+              Duration must be at least one month.
+            </div>
+          }
+        </div>
+
+        <button
+          type="submit"
+          class="btn btn-primary w-100"
+          [disabled]="isSubmitting"
+        >
+          @if (isSubmitting) {
+            <span class="spinner-border spinner-border-sm me-2"></span>
+            Submitting...
+          } @else {
+            Submit Credit Request
+          }
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
