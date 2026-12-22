@@ -1,12 +1,35 @@
-import { Component, signal } from '@angular/core';
-import {RouterLink, RouterOutlet} from '@angular/router';
+import { Component, inject } from '@angular/core';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import Keycloak from 'keycloak-js';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive],
   templateUrl: './app.html',
   styleUrl: './app.css'
 })
 export class App {
-  protected readonly title = signal('angular-front');
+  private readonly keycloak = inject(Keycloak);
+
+  get username(): string {
+    return this.keycloak.tokenParsed?.['preferred_username'] ?? 'User';
+  }
+
+  get roles(): string[] {
+    return this.keycloak.realmAccess?.roles ?? [];
+  }
+
+  get isClient(): boolean {
+    return this.roles.includes('CLIENT');
+  }
+
+  get isAdvisor(): boolean {
+    return this.roles.includes('ADVISOR');
+  }
+
+  logout(): void {
+    this.keycloak.logout({
+      redirectUri: window.location.origin
+    });
+  }
 }
