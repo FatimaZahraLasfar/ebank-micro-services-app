@@ -81,6 +81,18 @@ public class TelegramLinkService {
 
         return customer.getId();
     }
+    @Transactional(readOnly = true)
+    public Long findCustomerIdByTelegramChatId(Long chatId) {
+        if (chatId == null) {
+            throw new IllegalArgumentException("Telegram chat ID is required");
+        }
+
+        return customerRepository.findByTelegramChatId(chatId)
+                .map(Customer::getId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Telegram account is not linked")
+                );
+    }
 
     private String hash(String value) {
         try {

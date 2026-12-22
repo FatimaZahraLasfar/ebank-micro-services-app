@@ -76,6 +76,26 @@ public class TelegramLinkController {
                 )
         );
     }
+    @GetMapping("/internal/telegram/customer")
+    public ResponseEntity<Map<String, Long>> getLinkedCustomer(
+            @RequestHeader(value = "X-Internal-Token", required = false)
+            String suppliedToken,
+            @RequestParam Long chatId) {
+
+        if (!isValidInternalToken(suppliedToken)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+
+        try {
+            Long customerId =
+                    telegramLinkService.findCustomerIdByTelegramChatId(chatId);
+
+            return ResponseEntity.ok(Map.of("customerId", customerId));
+
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
 
     private boolean isValidInternalToken(String suppliedToken) {
         if (suppliedToken == null || internalToken == null
