@@ -16,6 +16,14 @@ export class MyCreditsComponent implements OnInit {
   isLoading = true;
   errorMessage = '';
 
+  get pendingCount(): number {
+    return this.requests.filter(request => request.status === 'PENDING').length;
+  }
+
+  get processedCount(): number {
+    return this.requests.filter(request => request.status !== 'PENDING').length;
+  }
+
   ngOnInit(): void {
     this.loadRequests();
   }

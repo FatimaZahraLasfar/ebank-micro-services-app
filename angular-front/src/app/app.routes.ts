@@ -1,14 +1,33 @@
 import { Routes } from '@angular/router';
-import { Accounts } from './accounts/accounts';
-import { BotUi } from './bot-ui/bot-ui';
-import { CreditRequestComponent } from './credit/request/credit-request';
-import { MyCreditsComponent } from './credit/dashboard/my-credits';
+import { clientGuard, advisorGuard } from './guards/role.guard';
 
 export const routes: Routes = [
-  { path: 'accounts', component: Accounts },
-  { path: 'bot', component: BotUi },
-  { path: 'credit/request', component: CreditRequestComponent },
-  { path: 'credit/my', component: MyCreditsComponent },
+  {
+    path: 'accounts',
+    loadComponent: () => import('./accounts/accounts').then(m => m.Accounts)
+  },
+  {
+    path: 'bot',
+    loadComponent: () => import('./bot-ui/bot-ui').then(m => m.BotUi)
+  },
+  {
+    path: 'credit/request',
+    canActivate: [clientGuard],
+    loadComponent: () =>
+      import('./credit/request/credit-request').then(m => m.CreditRequestComponent)
+  },
+  {
+    path: 'credit/my',
+    canActivate: [clientGuard],
+    loadComponent: () =>
+      import('./credit/dashboard/my-credits').then(m => m.MyCreditsComponent)
+  },
+  {
+    path: 'advisor/credits',
+    canActivate: [advisorGuard],
+    loadComponent: () =>
+      import('./credit/advisor/advisor-dashboard').then(m => m.AdvisorDashboardComponent)
+  },
   { path: '', redirectTo: 'accounts', pathMatch: 'full' },
   { path: '**', redirectTo: 'accounts' }
 ];
