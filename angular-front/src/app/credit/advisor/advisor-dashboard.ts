@@ -1,5 +1,11 @@
+
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import {
+  ChangeDetectorRef,
+  Component,
+  OnInit,
+  inject
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
 
@@ -19,8 +25,10 @@ import { CreditService } from '../../services/credit.service';
 })
 export class AdvisorDashboardComponent implements OnInit {
   private readonly creditService = inject(CreditService);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   requests: CreditRequest[] = [];
+
   statistics: AdvisorStatistics = {
     totalRequests: 0,
     pendingRequests: 0,
@@ -52,13 +60,17 @@ export class AdvisorDashboardComponent implements OnInit {
     this.errorMessage = '';
 
     const rangeError = this.validateDateRanges();
+
     if (rangeError) {
       this.errorMessage = rangeError;
+      this.cdr.markForCheck();
       return;
     }
 
     const filters = this.buildFilters();
+
     this.isLoading = true;
+    this.cdr.markForCheck();
 
     forkJoin({
       requests: this.creditService.getAdvisorRequests(filters),
@@ -68,12 +80,22 @@ export class AdvisorDashboardComponent implements OnInit {
         this.requests = requests;
         this.statistics = statistics;
         this.isLoading = false;
+        this.cdr.markForCheck();
+
+        console.log('Advisor dashboard loaded:', {
+          requests,
+          statistics
+        });
       },
       error: (error) => {
+        console.error('Advisor dashboard loading failed:', error);
+
         this.errorMessage =
           error.error?.message ||
-          'Unable to load advisor data. Please check your access and try again.';
+          `Unable to load advisor data (HTTP ${error.status || 'unknown'}). Please check your access and try again.`;
+
         this.isLoading = false;
+        this.cdr.markForCheck();
       }
     });
   }
@@ -83,6 +105,7 @@ export class AdvisorDashboardComponent implements OnInit {
     this.submissionEnd = '';
     this.decisionStart = '';
     this.decisionEnd = '';
+
     this.loadDashboard();
   }
 
@@ -110,32 +133,48 @@ export class AdvisorDashboardComponent implements OnInit {
     }
 
     const reason = this.decisionReason.trim();
+
     if (!reason) {
       this.errorMessage = 'Please enter a reason for this decision.';
+      this.cdr.markForCheck();
       return;
     }
 
     this.isProcessing = true;
     this.errorMessage = '';
+    this.cdr.markForCheck();
 
     const action = this.decision === 'ACCEPTED'
-      ? this.creditService.acceptRequest(this.selectedRequest.reference, { reason })
-      : this.creditService.rejectRequest(this.selectedRequest.reference, { reason });
+      ? this.creditService.acceptRequest(
+        this.selectedRequest.reference,
+        { reason }
+      )
+      : this.creditService.rejectRequest(
+        this.selectedRequest.reference,
+        { reason }
+      );
 
     action.subscribe({
       next: (updatedRequest) => {
         this.successMessage =
           `${updatedRequest.reference} was ${this.decision.toLowerCase()} successfully.`;
+
         this.selectedRequest = null;
         this.decisionReason = '';
         this.isProcessing = false;
+
+        this.cdr.markForCheck();
         this.loadDashboard();
       },
       error: (error) => {
+        console.error('Credit decision failed:', error);
+
         this.errorMessage =
           error.error?.message ||
-          'The decision could not be saved. The request may already have been processed.';
+          `The decision could not be saved (HTTP ${error.status || 'unknown'}).`;
+
         this.isProcessing = false;
+        this.cdr.markForCheck();
       }
     });
   }
@@ -171,10 +210,15 @@ export class AdvisorDashboardComponent implements OnInit {
     ];
 
     for (const [start, end, label] of ranges) {
-      if (start && end && new Date(start).getTime() > new Date(end).getTime()) {
+      if (
+        start &&
+        end &&
+        new Date(start).getTime() > new Date(end).getTime()
+      ) {
         return `${label} start must be before or equal to ${label.toLowerCase()} end.`;
       }
     }
+
     return null;
   }
 }
