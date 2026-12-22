@@ -1,0 +1,10 @@
+.request-card {
+  max-width: 600px;
+  border: none;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.card-header {
+  border-bottom: none;
+}
