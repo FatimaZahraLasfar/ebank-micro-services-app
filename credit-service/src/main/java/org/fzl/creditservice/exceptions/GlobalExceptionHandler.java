@@ -69,4 +69,14 @@ public class GlobalExceptionHandler {
 
         return ResponseEntity.badRequest().body(body);
     }
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<Map<String, Object>> handleInternalServiceError(
+            IllegalStateException ex) {
+
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(createResponse(
+                        HttpStatus.SERVICE_UNAVAILABLE,
+                        ex.getMessage()
+                ));
+    }
 }
