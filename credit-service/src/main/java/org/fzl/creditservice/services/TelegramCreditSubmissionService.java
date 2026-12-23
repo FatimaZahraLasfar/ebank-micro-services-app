@@ -30,46 +30,7 @@ public class TelegramCreditSubmissionService {
 
     public CreditRequest submit(TelegramCreditRequestDTO dto) {
 
-        // Resolve the Telegram chat ID through the trusted customer service.
-        RestClient customerClient = restClientBuilder
-                .baseUrl(customerServiceUrl)
-                .defaultHeader("X-Internal-Token", internalToken)
-                .build();
-
-        LinkedCustomerResponse linkedCustomer;
-
-        try {
-            linkedCustomer = customerClient.get()
-                    .uri("/internal/telegram/customer?chatId={chatId}", dto.chatId())
-                    .retrieve()
-                    .body(LinkedCustomerResponse.class);
-
-        } catch (RestClientResponseException ex) {
-            if (ex.getStatusCode().value() == 404) {
-                throw new CreditRequestNotFoundException(
-                        "Telegram account is not linked to a customer"
-                );
-            }
-
-            throw new IllegalStateException(
-                    "Customer service rejected the internal request",
-                    ex
-            );
-
-        } catch (ResourceAccessException ex) {
-            throw new IllegalStateException(
-                    "Customer service is currently unavailable",
-                    ex
-            );
-        }
-
-        if (linkedCustomer == null || linkedCustomer.customerId() == null) {
-            throw new CreditRequestNotFoundException(
-                    "Telegram account is not linked to a customer"
-            );
-        }
-
-        Long clientId = linkedCustomer.customerId();
+        Long clientId = resolveClientId(dto.chatId());
 
         // Return the original request if this submission was already processed.
         var existing = repository.findByTelegramSubmissionId(dto.submissionId());
@@ -101,6 +62,50 @@ public class TelegramCreditSubmissionService {
         request.setTelegramSubmissionId(dto.submissionId());
 
         return creditRequestService.submitRequest(request);
+    }
+
+    /** The identity always comes from the linked chat, never from the caller. */
+    public Long resolveClientId(Long chatId) {
+        // Resolve the Telegram chat ID through the trusted customer service.
+        RestClient customerClient = restClientBuilder
+                .baseUrl(customerServiceUrl)
+                .build();
+
+        LinkedCustomerResponse linkedCustomer;
+
+        try {
+            linkedCustomer = customerClient.get()
+                    .uri("/internal/telegram/customer?chatId={chatId}", chatId)
+                    .header("X-Internal-Token", internalToken)
+                    .retrieve()
+                    .body(LinkedCustomerResponse.class);
+
+        } catch (RestClientResponseException ex) {
+            if (ex.getStatusCode().value() == 404) {
+                throw new CreditRequestNotFoundException(
+                        "Telegram account is not linked to a customer"
+                );
+            }
+
+            throw new IllegalStateException(
+                    "Customer service rejected the internal request",
+                    ex
+            );
+
+        } catch (ResourceAccessException ex) {
+            throw new IllegalStateException(
+                    "Customer service is currently unavailable",
+                    ex
+            );
+        }
+
+        if (linkedCustomer == null || linkedCustomer.customerId() == null) {
+            throw new CreditRequestNotFoundException(
+                    "Telegram account is not linked to a customer"
+            );
+        }
+
+        return linkedCustomer.customerId();
     }
 
     private record LinkedCustomerResponse(Long customerId) {
