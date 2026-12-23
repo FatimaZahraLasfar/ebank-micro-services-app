@@ -19,19 +19,24 @@ public class NotificationService {
 
     public void processCreditEvent(CreditEventDTO event) {
 
+        if (event == null) {
+            throw new IllegalArgumentException("Credit event is required");
+        }
+
         if (event.getEventId() == null || event.getEventId().isBlank()) {
             throw new IllegalArgumentException("Event ID is required");
         }
 
-        if (event.getClientId() == null || event.getReference() == null) {
-            throw new IllegalArgumentException(
-                    "Client ID and credit reference are required"
-            );
+        if (event.getClientId() == null || event.getClientId() <= 0) {
+            throw new IllegalArgumentException("Valid client ID is required");
         }
 
-        if (notificationRepository.existsByEventId(event.getEventId())) {
-            log.info("Duplicate event ignored: {}", event.getEventId());
-            return;
+        if (event.getReference() == null || event.getReference().isBlank()) {
+            throw new IllegalArgumentException("Credit reference is required");
+        }
+
+        if (event.getEventType() == null || event.getEventType().isBlank()) {
+            throw new IllegalArgumentException("Event type is required");
         }
 
         String title;
@@ -60,10 +65,9 @@ public class NotificationService {
                         + " has been successfully submitted.";
             }
 
-            default -> {
-                log.warn("Unsupported credit event type: {}", event.getEventType());
-                return;
-            }
+            default -> throw new IllegalArgumentException(
+                    "Unsupported credit event type: " + event.getEventType()
+            );
         }
 
         Notification notification = Notification.builder()
