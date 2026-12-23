@@ -25,7 +25,7 @@ import java.util.UUID;
 public class CreditRequestService {
 
     private final CreditRequestRepository repository;
-    private final CreditEventPublisher eventPublisher;
+    private final OutboxService outboxService;
 
     private CreditEvent createEvent(
             CreditRequest request,
@@ -77,7 +77,7 @@ public class CreditRequestService {
 
         CreditRequest savedRequest = repository.save(request);
 
-        eventPublisher.publish(
+        outboxService.saveEvent(
                 createEvent(savedRequest, "CREDIT_REQUEST_SUBMITTED")
         );
 
@@ -242,7 +242,7 @@ public class CreditRequestService {
                 ? "CREDIT_REQUEST_ACCEPTED"
                 : "CREDIT_REQUEST_REJECTED";
 
-        eventPublisher.publish(createEvent(savedRequest, eventType));
+        outboxService.saveEvent(createEvent(savedRequest, eventType));
 
         return savedRequest;
     }

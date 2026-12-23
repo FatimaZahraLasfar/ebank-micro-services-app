@@ -20,6 +20,10 @@ public class CreditEventConsumer {
     )
     public void consume(CreditEventDTO event) {
 
+        if (event == null) {
+            throw new IllegalArgumentException("Credit event cannot be null");
+        }
+
         log.info("Received credit event: {} - {}",
                 event.getEventId(), event.getEventType());
 

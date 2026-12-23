@@ -38,6 +38,10 @@ public class NotificationService {
         if (event.getEventType() == null || event.getEventType().isBlank()) {
             throw new IllegalArgumentException("Event type is required");
         }
+        if (notificationRepository.existsByEventId(event.getEventId())) {
+            log.info("Duplicate event ignored: {}", event.getEventId());
+            return;
+        }
 
         String title;
         String message;

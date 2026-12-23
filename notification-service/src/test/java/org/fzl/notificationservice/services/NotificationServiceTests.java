@@ -133,12 +133,16 @@ class NotificationServiceTests {
     void shouldRejectUnsupportedEventType() {
         CreditEventDTO event = createEvent("UNKNOWN_EVENT");
 
+        when(notificationRepository.existsByEventId("event-123"))
+                .thenReturn(false);
+
         assertThrows(
                 IllegalArgumentException.class,
                 () -> notificationService.processCreditEvent(event)
         );
 
-        verifyNoInteractions(notificationRepository, persistenceService);
+        verify(notificationRepository).existsByEventId("event-123");
+        verifyNoInteractions(persistenceService);
     }
 
     @Test
