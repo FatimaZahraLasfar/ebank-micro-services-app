@@ -38,5 +38,5 @@ flowchart LR
 ## Screenshots
 To add after running the scenarios.
 
-## Known limit
-An event is lost if Kafka is unreachable right after the database commit. An outbox table would fix this.
+## Reliability
+Events are saved in an outbox table with the request and published every 5 seconds, so a Kafka outage does not lose them.

@@ -223,6 +223,10 @@ public class CreditRequestService {
             throw new IllegalArgumentException("Advisor ID is required");
         }
 
+        if (reason == null || reason.isBlank()) {
+            throw new InvalidCreditRequestException("A decision reason is required");
+        }
+
         CreditRequest request = getRequestByReference(reference);
 
         if (request.getStatus() != CreditStatus.PENDING) {

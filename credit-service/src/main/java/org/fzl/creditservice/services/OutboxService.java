@@ -1,7 +1,7 @@
 package org.fzl.creditservice.services;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 import lombok.RequiredArgsConstructor;
 import org.fzl.creditservice.entities.OutboxEvent;
 import org.fzl.creditservice.events.CreditEvent;
@@ -14,7 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class OutboxService {
 
     private final OutboxEventRepository outboxRepository;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper objectMapper;
 
     @Transactional
     public void saveEvent(CreditEvent event) {
@@ -36,7 +36,7 @@ public class OutboxService {
 
             outboxRepository.save(outboxEvent);
 
-        } catch (JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             throw new IllegalStateException(
                     "Failed to serialize credit event: "
                             + event.getEventId(),

@@ -1,42 +1,30 @@
 package org.fzl.ebankbot.agents;
 
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.tool.ToolCallbackProvider;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 
+/** General assistant. It has no tools, so it cannot read or change bank data. */
 @Service
 public class EBankAIAgent {
-
     private final ChatClient chatClient;
 
-    public EBankAIAgent(ChatClient.Builder builder, ToolCallbackProvider tools) {
+    public EBankAIAgent(ChatClient.Builder builder) {
         this.chatClient = builder
                 .defaultSystem("""
-                    Tu es un assistant bancaire connecté à une base de données
-                    clients via des outils MCP :
-                      - getAllCustomers : récupère la liste complète des clients
-                      - findCustomerById : cherche un client par son identifiant
-                      - saveCustomer : enregistre un nouveau client
-
-                    RÈGLES :
-                    1. Dès que l'utilisateur parle des clients, appelle l'outil.
-                    2. Ne réponds jamais depuis tes connaissances générales.
-                    3. Ne dis jamais "je n'ai pas accès" — tu as les outils.
-                    4. Restitue le résultat en français, de façon lisible.
+                    You are the E-Bank assistant. Answer general banking questions briefly,
+                    in the user's language. You cannot access accounts or create requests.
+                    For a loan request tell the user to type /credit, and to follow one /status.
+                    Never invent account data or references.
                     """)
-                .defaultToolCallbacks(tools)
                 .build();
     }
 
     public String chat(String query) {
-        return chatClient.prompt(query)
-                .call()
-                .content();
+        return chatClient.prompt(query).call().content();
     }
+
     public Flux<String> chatStream(String query) {
-        return chatClient.prompt(query)
-                .stream()
-                .content();
+        return chatClient.prompt(query).stream().content();
     }
 }

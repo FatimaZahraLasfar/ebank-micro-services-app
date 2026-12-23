@@ -1,3 +1,4 @@
+import Keycloak from 'keycloak-js';
 import {Component, inject} from '@angular/core';
 import {HttpClient} from '@angular/common/http';
 import {AsyncPipe} from '@angular/common';
@@ -18,7 +19,8 @@ export class Accounts {
   public loadingService = inject(LoadingService);
   // @ts-ignore
   accounts$: Observable<AccountListState> = this.http.get<Account[]>
-  ("http://localhost:9999/EBANK-SERVICE/accounts")
+  ("http://localhost:9999/EBANK-SERVICE/accounts"
+    + (inject(Keycloak).realmAccess?.roles.includes('ADVISOR') ? '' : '/my'))
     .pipe(
       map(resp => {
         return {accounts:resp, status:RequestStatus.SUCCESS}

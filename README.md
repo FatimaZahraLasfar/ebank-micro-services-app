@@ -334,3 +334,7 @@ npm run test
 ## License
 
 This project is currently marked as **Unlicensed**. Please refer to the repository owner for access, distribution, and contribution rights.
+
+## Credit requests
+
+See [docs/CREDIT.md](docs/CREDIT.md) for setup, demo accounts, test scenarios and architecture.

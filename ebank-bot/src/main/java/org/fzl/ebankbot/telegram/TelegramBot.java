@@ -22,6 +22,7 @@ import java.util.Map;
 public class TelegramBot implements SpringLongPollingBot, LongPollingUpdateConsumer {
 
     private final EBankAIAgent agent;
+    private final CreditConversation credits;
     private final String botToken;
     private final TelegramClient telegramClient;
     private final RestClient customerServiceClient;
@@ -30,10 +31,12 @@ public class TelegramBot implements SpringLongPollingBot, LongPollingUpdateConsu
             @Value("${TELEGRAM_BOT_TOKEN}") String botToken,
             @Value("${INTERNAL_SERVICE_TOKEN}") String internalToken,
             EBankAIAgent agent,
+            CreditConversation credits,
             RestClient.Builder restClientBuilder) {
 
         this.botToken = botToken;
         this.agent = agent;
+        this.credits = credits;
         this.telegramClient = new OkHttpTelegramClient(botToken);
 
         this.customerServiceClient = restClientBuilder
@@ -68,6 +71,11 @@ public class TelegramBot implements SpringLongPollingBot, LongPollingUpdateConsu
         String query = update.getMessage().getText().trim();
         Long chatId = update.getMessage().getChatId();
 
+        if (!update.getMessage().getChat().isUserChat()) {
+            sendMessage(chatId, "Please use a private chat.");
+            return;
+        }
+
         // Handle account linking before calling Gemini.
         if (query.startsWith("/link")) {
             handleLinkCommand(query, chatId);
@@ -80,7 +88,10 @@ public class TelegramBot implements SpringLongPollingBot, LongPollingUpdateConsu
             return;
         }
 
-        String response = agent.chat(query);
+        String response = credits.handle(chatId, query);
+        if (response == null) {
+            response = agent.chat(query);
+        }
 
         if (response == null || response.isBlank()) {
             response = "Sorry, I couldn't generate a response.";

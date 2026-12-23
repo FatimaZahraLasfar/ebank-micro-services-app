@@ -15,7 +15,7 @@ import {
 })
 export class CreditService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = 'http://localhost:8058/api/credits';
+  private readonly apiUrl = 'http://localhost:9999/CREDIT-SERVICE/api/credits';
 
   submitRequest(payload: CreditRequestPayload): Observable<CreditRequest> {
     return this.http.post<CreditRequest>(this.apiUrl, payload);

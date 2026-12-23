@@ -1,6 +1,6 @@
 package org.fzl.creditservice.services;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.fzl.creditservice.events.CreditEvent;
@@ -23,7 +23,7 @@ public class OutboxPublisher {
 
     private final OutboxEventRepository outboxRepository;
     private final KafkaTemplate<String, CreditEvent> kafkaTemplate;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper objectMapper;
 
     @Scheduled(fixedDelay = 5000)
     public void publishPendingEvents() {
@@ -67,7 +67,7 @@ public class OutboxPublisher {
                 break;
 
             } catch (ExecutionException | java.util.concurrent.TimeoutException
-                     | com.fasterxml.jackson.core.JsonProcessingException exception) {
+                     | tools.jackson.core.JacksonException exception) {
 
                 recordFailure(outboxEvent, exception);
 

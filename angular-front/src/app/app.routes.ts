@@ -28,6 +28,16 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./credit/advisor/advisor-dashboard').then(m => m.AdvisorDashboardComponent)
   },
+  {
+    path: 'notifications',
+    canActivate: [clientGuard],
+    loadComponent: () => import('./notifications/notifications').then(m => m.Notifications)
+  },
+  {
+    path: 'telegram',
+    canActivate: [clientGuard],
+    loadComponent: () => import('./telegram/telegram-link').then(m => m.TelegramLink)
+  },
   { path: '', redirectTo: 'accounts', pathMatch: 'full' },
   { path: '**', redirectTo: 'accounts' }
 ];
