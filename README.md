@@ -338,3 +338,61 @@ This project is currently marked as **Unlicensed**. Please refer to the reposito
 ## Credit requests
 
 See [docs/CREDIT.md](docs/CREDIT.md) for setup, demo accounts, test scenarios and architecture.
+
+
+---
+
+## Additional Screenshots — December 2026
+
+The following screenshots document the completed credit-request workflow, account views, notification flow, service discovery, API documentation, and Keycloak configuration.
+
+### Credit Service API
+
+![Credit Service Swagger UI — endpoints](docs/images/credit-service-swagger-01.png)
+
+![Credit Service Swagger UI — request operations](docs/images/credit-service-swagger-02.png)
+
+![Credit Service Swagger UI — response examples](docs/images/credit-service-swagger-03.png)
+
+![Credit Service Swagger UI — additional API operations](docs/images/credit-service-swagger-04.png)
+
+### Credit Request Workflow
+
+![Client submitting a new credit request](docs/images/client-credit-request-submission.png)
+
+![Client account overview](docs/images/client-accounts-overview.png)
+
+![Client credit requests awaiting advisor review](docs/images/client-credit-requests-pending.png)
+
+![Account records overview](docs/images/accounts-records-overview.png)
+
+![Advisor credit management dashboard](docs/images/advisor-credit-management.png)
+
+![Client credit requests with accepted and rejected decisions](docs/images/client-credit-requests-decisions.png)
+
+### Notifications and Event Monitoring
+
+![Client notifications history](docs/images/notifications-history.png)
+
+![Notification Service Swagger UI](docs/images/notification-service-swagger.png)
+
+![Notification service runtime output](docs/images/notification-service-runtime.png)
+
+![Kafka topics and event monitoring](docs/images/kafka-topics-and-events.png)
+
+### Infrastructure and Identity Management
+
+![Eureka service registry](docs/images/eureka-service-registry.png)
+
+![Keycloak realm list](docs/images/keycloak-realms.png)
+
+![Keycloak Angular client configuration](docs/images/keycloak-angular-client.png)
+
+![Keycloak users](docs/images/keycloak-users.png)
+
+![Keycloak realm roles](docs/images/keycloak-realm-roles.png)
+
+### Project Structure
+
+![Project structure in the IDE](docs/images/project-structure.png)
+
