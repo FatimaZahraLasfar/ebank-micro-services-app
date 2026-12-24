@@ -1,398 +1,285 @@
 # ebank-micro-services-app
 
-[![Java](https://img.shields.io/badge/Java-21%20%2F%2027-ED8B00?logo=openjdk&logoColor=white)](https://openjdk.org/)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.4.1%20%2F%204.1.1-6DB33F?logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
-[![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2024%20%2F%202025-6DB33F)](https://spring.io/projects/spring-cloud)
-[![Angular](https://img.shields.io/badge/Angular-21.2-DD0031?logo=angular&logoColor=white)](https://angular.dev/)
-[![License](https://img.shields.io/badge/License-Unlicensed-lightgrey.svg)](LICENSE)
+![Java](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.4%20%2F%204.x-6DB33F?logo=springboot&logoColor=white)
+![Angular](https://img.shields.io/badge/Angular-21-DD0031?logo=angular&logoColor=white)
+![Kafka](https://img.shields.io/badge/Apache%20Kafka-4.1-231F20?logo=apachekafka&logoColor=white)
+![Keycloak](https://img.shields.io/badge/Keycloak-26-4D4D4D?logo=keycloak&logoColor=white)
 
-A cloud-native microservices digital banking system featuring service registration, centralized API routing, decoupled account and customer management, Model Context Protocol (MCP) servers with Spring AI, automated Telegram / Discord bots via Spring AI and JDA, and an Angular single-page application frontend.
+A digital banking system built with microservices. Clients request a credit from the Angular application or from a Telegram bot, and advisors accept or reject it. Kafka carries the events that become client notifications, and Keycloak secures access.
 
----
-
-## Table of Contents
-
-- [About The Project](#about-the-project)
-- [Key Features](#key-features)
-- [Tech Stack](#tech-stack)
-- [Project Structure](#project-structure)
-- [Environment Variables](#environment-variables)
-- [Getting Started](#getting-started)
-  - [Prerequisites](#prerequisites)
-  - [Backend Services Installation & Run](#backend-services-installation--run)
-  - [Frontend Installation & Run](#frontend-installation--run)
-- [Usage & Examples](#usage--examples)
-- [Testing](#testing)
+## Contents
+- [Features](#features)
+- [Architecture](#architecture)
+- [Services](#services)
+- [Getting started](#getting-started)
+- [Demo accounts](#demo-accounts)
+- [Kafka](#kafka)
+- [Test scenarios](#test-scenarios)
+- [Automated tests](#automated-tests)
+- [Screenshots](#screenshots)
 - [Contributing](#contributing)
 - [License](#license)
 
----
+## Features
+- **Two deposit channels:** an Angular form, and a Telegram conversation that submits through MCP only after an explicit `CONFIRM`.
+- **Advisor dashboard:** pending, accepted and rejected counts, average decision time, period filters, and decisions with a reason.
+- **Notifications:** credit events are stored in an outbox, published to Kafka and consumed without duplicates.
+- **Security:** OpenID Connect login, OAuth 2.0 protected APIs, `CLIENT` and `ADVISOR` roles.
+- **Extension:** `/status` in Telegram lists the client's own requests.
+- **Assistant:** web, Telegram and Discord chat for general banking questions. It has no access to customer or account data.
 
-## About The Project
-
-`ebank-micro-services-app` is a distributed banking ecosystem built with Java, Spring Boot, Spring Cloud, Spring AI, and Angular.
-
-The platform separates responsibilities across dedicated microservices:
-- A service discovery registry that powers dynamic lookup and routing across the cluster.
-- A reactive API gateway running on Spring Cloud Gateway WebFlux to provide a single entry point for client consumers.
-- Domain services (`customer-service` and `ebank-service`) handling persistence via Spring Data JPA and in-memory H2 databases, exposing MCP (Model Context Protocol) endpoints for AI integration.
-- An intelligent conversational bot service (`ebank-bot`) powered by Google GenAI (via Spring AI), Telegram Long Polling, and JDA (Discord integration), which talks to domain services using MCP client tools.
-- A client-side Angular dashboard displaying account states and an embedded AI bot interaction interface.
-
----
-
-## Key Features
-
-- **Microservice Architecture**: Decoupled, single-responsibility services managed via Netflix Eureka discovery.
-- **Dynamic API Gateway**: Centralized request handling and route filtering using Spring Cloud Gateway Server WebFlux.
-- **Inter-Service Communication & Resilience**: Declarative HTTP clients using OpenFeign and resilience mechanisms powered by Resilience4j circuit breakers.
-- **Spring AI & Model Context Protocol (MCP)**:
-  - `customer-service` and `ebank-service` act as MCP webmvc servers (`spring-ai-starter-mcp-server-webmvc`).
-  - `ebank-bot` consumes MCP tools via `spring-ai-starter-mcp-client-webflux` alongside Google GenAI models (`spring-ai-starter-model-google-genai`).
-- **Multi-Platform Bot Integration**: Interactive bot support with long-polling Telegram bots (`telegrambots-springboot-longpolling-starter`) and Discord listeners via JDA (`net.dv8tion:JDA`).
-- **API Documentation**: Interactive OpenAPI / Swagger UI provided out-of-the-box using Springdoc OpenAPI Starter.
-- **Modern Angular Frontend**: Angular 21 application built with TypeScript, standalone router architecture, Bootstrap 5 UI, markdown rendering (`ngx-markdown`), and Vitest test runner.
-
----
-
-## Tech Stack
-
-### Backend
-- **Languages**: Java 21 / 27
-- **Framework**: Spring Boot (v3.4.1 / v4.1.1), Spring Cloud (2024.0.0 / 2025.1.3)
-- **Service Discovery**: Spring Cloud Netflix Eureka Server & Client
-- **API Gateway**: Spring Cloud Gateway Server WebFlux
-- **Persistence & ORM**: Spring Data JPA, H2 In-Memory Database
-- **AI & Integrations**: Spring AI (v1.1.8 / v2.0.1), Google GenAI, Spring AI MCP (Server WebMVC / Client WebFlux)
-- **Bot Clients**: Telegram Bots Spring Boot Starter v8.3.0, JDA v5.6.1
-- **API Tooling**: Springdoc OpenAPI WebMVC UI
-- **Build Tool**: Apache Maven
-
-### Frontend
-- **Framework**: Angular v21.2
-- **Language**: TypeScript v5.9
-- **Styling**: Bootstrap v5.3, Bootstrap Icons v1.13, Custom CSS
-- **Markdown**: `ngx-markdown` v21.3
-- **Test Runner**: Vitest v4.0 with JSDOM
-- **Package Manager**: npm
-
----
-
-## Project Structure
-
-```text
-ebank-micro-services-app/
-├── pom.xml                               # Root aggregator Maven project
-├── discovery-service/                    # Netflix Eureka discovery registry
-│   └── pom.xml
-├── gateway-service/                      # Spring Cloud Gateway WebFlux reverse proxy
-│   └── pom.xml
-├── customer-service/                     # Customer domain service & MCP server
-│   └── pom.xml
-├── ebank-service/                        # Accounts & banking operations service & MCP server
-│   └── pom.xml
-├── ebank-bot/                            # AI bot service (Google GenAI, MCP Client, Telegram, JDA)
-│   └── pom.xml
-└── angular-front/                        # Angular 21 single-page application
-    ├── angular.json
-    ├── package.json
-    ├── tsconfig.json
-    ├── tsconfig.app.json
-    ├── tsconfig.spec.json
-    └── src/
-        ├── index.html
-        ├── main.ts
-        ├── styles.css
-        └── app/
-            ├── app.config.ts
-            ├── app.routes.ts
-            ├── app.ts
-            ├── app.html
-            ├── app.css
-            ├── accounts/                # Accounts view and components
-            │   ├── accounts.ts
-            │   ├── accounts.html
-            │   └── accounts.css
-            ├── bot-ui/                  # AI assistant chat interface
-            │   ├── bot-ui.ts
-            │   ├── bot-ui.html
-            │   └── bot-ui.css
-            └── interceptors/            # HTTP and loading state interceptors
+## Architecture
+```mermaid
+flowchart LR
+  A[Angular] -->|OpenID Connect| K[Keycloak]
+  A -->|JWT| G[API Gateway]
+  G --> C[credit-service]
+  G --> E[ebank-service]
+  G --> U[customer-service]
+  G --> N[notification-service]
+  T[Telegram] --> B[ebank-bot]
+  B -->|MCP + internal token| C
+  B -->|account linking| U
+  C -->|resolve chat id| U
+  C --> D[(credit DB + outbox)]
+  D --> Q[[Kafka: credit-events]]
+  Q --> N
 ```
+All services register with Eureka (`discovery-service`).
 
----
+**Telegram deposit:** the client generates a code in Angular, sends `/link CODE` to the bot, then uses `/credit`. `credit-service` finds the customer from the linked chat ID, never from the message text.
 
-## Environment Variables
-
-The microservices utilize configuration driven by application properties or external environment variables. Depending on which bot integrations and external services are enabled, configure the following variables:
-
-| Variable | Description | Target Service |
+## Services
+| Component | Port | Role |
 | :--- | :--- | :--- |
-| `SPRING_AI_GOOGLE_GENAI_API_KEY` | Google Gemini / GenAI API key for LLM tool invocation | `ebank-bot` |
-| `TELEGRAM_BOT_TOKEN` | Bot authorization token issued by Telegram BotFather | `ebank-bot` |
-| `TELEGRAM_BOT_USERNAME` | Registered Telegram bot username | `ebank-bot` |
-| `DISCORD_BOT_TOKEN` | Bot authentication token from Discord Developer Portal | `ebank-bot` |
-| `EUREKA_CLIENT_SERVICEURL_DEFAULTZONE` | URL of the Eureka Discovery Registry | Domain & Gateway Services |
-| `SPRING_CONFIG_IMPORT` | Centralized Spring Cloud Config Server URL (optional) | All backend services |
+| `discovery-service` | 8761 | Eureka registry |
+| `gateway-service` | 9999 | Single API entry point |
+| `customer-service` | 8056 | Customers and Telegram linking |
+| `ebank-service` | 8057 | Bank accounts |
+| `credit-service` | 8058 | Credit requests, statistics, MCP tools, outbox |
+| `notification-service` | 8059 | Kafka consumer and notifications |
+| `ebank-bot` | 8060 | Telegram, Discord and web assistant |
+| `angular-front` | 4200 | Web application |
+| Keycloak | 8080 | Identity provider |
+| Kafka | 9092 | Event broker |
 
-<!-- TODO: Configure specific details for additional custom profile properties -->
-
----
-
-## Getting Started
-
+## Getting started
 ### Prerequisites
+JDK 21, Maven 3.8+, Node.js with npm, and Docker.
 
-- **Java Development Kit (JDK)**: JDK 21 minimum (JDK 27 supported for services configured with Spring Boot 4.x).
-- **Apache Maven**: Version 3.8+ or higher.
-- **Node.js & npm**: Node.js v20+ and npm 11+.
+### Environment variables
+| Variable | Used by |
+| :--- | :--- |
+| `INTERNAL_SERVICE_TOKEN` (same long random value everywhere) | customer, credit, bot |
+| `GOOGLE_API_KEY` | bot |
+| `TELEGRAM_BOT_TOKEN` | bot |
+| `DISCORD_BOT_TOKEN` | bot |
+| `CUSTOMER_SERVICE_URL` (optional, default `http://localhost:8056`) | credit or bot |
 
----
+Never commit these values.
 
-### Backend Services Installation & Run
-
-Backend microservices must be started in an order that ensures discovery and configuration registration are online before downstream consumers connect.
-
-#### 1. Compile the Entire Repository
-
-From the root directory:
-
+### 1. Start Keycloak and Kafka
 ```bash
-mvn clean install -DskipTests
+docker compose up -d
 ```
+The realm in `keycloak/` is imported on first start. An existing `ebank-realm` is not overwritten. `docker compose down -v` forces a new import but **erases Keycloak and Kafka data**.
 
-#### 2. Start Services in Sequential Order
-
-Open distinct terminal windows or execute each service:
-
-**Step A — Start Discovery Service**
+### 2. Start the back end
+Run each service in its own terminal, in this order: discovery, gateway, customer, ebank, credit, notification, bot.
 ```bash
-cd discovery-service
-mvn spring-boot:run
-```
-*Eureka Dashboard runs by default at `http://localhost:8761`.*
-
-**Step B — Start Domain Services**
-```bash
-# In a new terminal:
-cd customer-service
+cd discovery-service   # then each of the other services
 mvn spring-boot:run
 ```
 
-```bash
-# In a new terminal:
-cd ebank-service
-mvn spring-boot:run
-```
-
-**Step C — Start the Gateway Service**
-```bash
-cd gateway-service
-mvn spring-boot:run
-```
-
-**Step D — Start the AI Bot Service**
-```bash
-cd ebank-bot
-mvn spring-boot:run
-```
-
----
-
-### Frontend Installation & Run
-
-#### 1. Install Dependencies
-
-Navigate into `angular-front`:
-
+### 3. Start the front end
 ```bash
 cd angular-front
-npm install
+npm ci
+npm start
 ```
+Open http://localhost:4200.
 
-#### 2. Start the Development Server
+Swagger UI is at `/swagger-ui.html` on the services that provide it, for example `http://localhost:8058/swagger-ui.html`.
 
+## Demo accounts
+For local demonstration only.
+
+| Username | Password | Role | Customer ID |
+| :--- | :--- | :--- | :--- |
+| `client1` | `demo123` | `CLIENT` | 1 |
+| `client2` | `demo123` | `CLIENT` | 2 |
+| `advisor1` | `demo123` | `ADVISOR` | none |
+
+Customer data is held in memory, so link Telegram again after restarting `customer-service`.
+
+## Kafka
+- Broker: `localhost:9092`
+- Topic: `credit-events`, keyed by request reference
+- Dead-letter topic: `credit-events.DLT`
+- Each event has a unique `eventId`, used to ignore duplicates
+
+## Test scenarios
+1. As `client1`, submit a request in Angular.
+2. Link Telegram, then send `/credit`, an amount, a duration and `CONFIRM`.
+3. Check that both requests appear in **My Credit Requests** and in the advisor's **Credit Management**.
+4. Decide the Telegram request, then check the dashboard, the client's status and the notification.
+5. Send `/credit` followed by `/cancel`: no request is created.
+6. As `client2`, try to read `client1`'s request. As a client, try the advisor API. Both must be refused.
+7. Stop `notification-service`, decide a request and restart it: the notification arrives.
+8. Replay an event with the same `eventId`: no duplicate appears.
+9. Send `/status` to list your requests.
+
+## Automated tests
+From the project root (PowerShell):
+```powershell
+$env:INTERNAL_SERVICE_TOKEN = "test-value"
+foreach ($s in "discovery-service","gateway-service","customer-service","ebank-service","credit-service","notification-service","ebank-bot") {
+  mvn -f "$s/pom.xml" clean test
+  if ($LASTEXITCODE) { Write-Host "FAILED: $s"; break }
+}
+```
+Front end:
 ```bash
-npm run start
-# or: ng serve
+cd angular-front
+npm test
 ```
 
-Navigate to `http://localhost:4200/` in your browser. The frontend will dynamically reload when changes to source files are saved.
-
-To compile production assets:
-
-```bash
-npm run build
-```
-Production bundles will be written to `angular-front/dist/`.
-
----
-
-## Usage & Examples
-
-### Accessing Interactive OpenAPI / Swagger Documentation
-
-When running services locally, inspect exposed REST and MCP interfaces:
-- **Customer Service**: `http://localhost:8056/swagger-ui.html`
-- **E-Bank Service**: `http://localhost:8057/swagger-ui.html`
-- **E-Bank Bot**: `http://localhost:8058/swagger-ui.html`
-
-### Interacting with the AI Bot
-
-1. **Angular Dashboard**:
-   - Access `http://localhost:4200/` and open the Chat / Bot UI component to issue natural language queries regarding customer details or bank accounts.
-2. **Telegram**:
-   - Send commands or direct messages to your registered Telegram bot handle. The bot utilizes Spring AI with MCP client tools to query live balance and profile endpoints.
-3. **Discord**:
-   - Once the JDA client is authenticated via token, invoke the bot within permitted Discord server channels.
-
----
-
-## Testing
-
-### Backend Unit & Integration Tests
-
-Run Spring Boot slice and context tests across the parent module or individual microservices:
-
-```bash
-# Run tests for all Maven sub-modules:
-mvn test
-
-# Run tests for a specific microservice:
-mvn -pl ebank-service test
-```
 ## Screenshots
 
-### Service Discovery (Eureka Dashboard)
-<img width="1873" height="286" alt="Screenshot 2026-10-12 141002" src="https://github.com/user-attachments/assets/0c927c76-4d12-4ae4-a786-f4b4a10534e9" />
-Eureka dashboard showing all registered microservices (Customer, Ebank, Gateway, Bot).
+### Client workflow
 
-### API Gateway & REST APIs
+**Submitting a credit request**
+
+![Submitting a credit request](docs/images/client-credit-request-submission.png)
+
+**Requests awaiting review**
+
+![Requests awaiting review](docs/images/client-credit-requests-pending.png)
+
+**Requests with decisions**
+
+![Requests with decisions](docs/images/client-credit-requests-decisions.png)
+
+**Notification history**
+
+![Notification history](docs/images/notifications-history.png)
+
+**Client accounts**
+
+![Client accounts](docs/images/client-accounts-overview.png)
+
+### Advisor workflow
+
+**Credit management dashboard**
+
+![Credit management dashboard](docs/images/advisor-credit-management.png)
+
+**All accounts**
+
+![All accounts](docs/images/accounts-records-overview.png)
+
+### API documentation and monitoring
+
+**Notification Service: endpoints**
+
+![Notification Service: endpoints](docs/images/notification-service-swagger.png)
+
+**Notification Service: list all**
+
+![Notification Service: list all](docs/images/credit-service-swagger-01.png)
+
+**Notification Service: get by ID**
+
+![Notification Service: get by ID](docs/images/credit-service-swagger-02.png)
+
+**Notification Service: by client**
+
+![Notification Service: by client](docs/images/credit-service-swagger-03.png)
+
+**Notification Service: count by client**
+
+![Notification Service: count by client](docs/images/credit-service-swagger-04.png)
+
+**Notification Service: health check**
+
+![Notification Service: health check](docs/images/notification-service-runtime.png)
+
+**Eureka registry with all services**
+
+![Eureka registry with all services](docs/images/eureka-service-registry.png)
+
+### Keycloak configuration
+
+**Realms**
+
+![Realms](docs/images/keycloak-realms.png)
+
+**Angular client**
+
+![Angular client](docs/images/keycloak-angular-client.png)
+
+**Client scopes of the Angular client**
+
+![Client scopes of the Angular client](docs/images/kafka-topics-and-events.png)
+
+**Users**
+
+![Users](docs/images/keycloak-users.png)
+
+**Realm roles**
+
+![Realm roles](docs/images/keycloak-realm-roles.png)
+
+### Project structure
+
+**Project tree in the IDE**
+
+![Project tree in the IDE](docs/images/project-structure.png)
+
+### Earlier version (October 2026)
+These show the project before the credit workflow and its security. The bot can no longer list customers or accounts.
+
+**Eureka dashboard**
+
+<img width="1873" height="286" alt="Screenshot 2026-10-12 141002" src="https://github.com/user-attachments/assets/0c927c76-4d12-4ae4-a786-f4b4a10534e9" />
+
+**Customers through the API Gateway**
+
 <img width="565" height="547" alt="Screenshot 2026-10-12 141017" src="https://github.com/user-attachments/assets/f43cb17c-efa5-4ea5-9a96-14452b5a49ff" />
 
-JSON response from the Customer Service via the API Gateway.
+**Accounts through the API Gateway**
 
 <img width="592" height="1027" alt="Screenshot 2026-10-12 141028" src="https://github.com/user-attachments/assets/3907a388-5578-469a-a10b-d78b523e4398" />
 
-JSON response from the Ebank Service via the API Gateway.
+**Swagger UI: customer API**
 
-### API Documentation (Swagger UI)
 <img width="1853" height="330" alt="Screenshot 2026-10-12 140939" src="https://github.com/user-attachments/assets/0890c242-0768-4e24-8bd9-2e50ee4de04f" />
 
-Swagger UI documenting the Customer REST controller endpoints.
+**Swagger UI: account API**
 
 <img width="1816" height="306" alt="Screenshot 2026-10-12 140949" src="https://github.com/user-attachments/assets/eee1ae3e-02d9-45a6-88b2-a18a44913d2d" />
 
-Swagger UI documenting the Ebank REST controller endpoints.
+**Swagger UI: chatbot API**
 
 <img width="1827" height="927" alt="Screenshot 2026-10-12 141101" src="https://github.com/user-attachments/assets/0e0a4b65-3e9d-4711-9add-b70a284eb6b5" />
 
-Swagger UI documenting the Ebank Chatbot controller and /chat endpoint.
+**Discord: accounts of a customer**
 
-### AI Bot Integrations (Discord)
 <img width="1362" height="773" alt="Screenshot 2026-10-12 230743" src="https://github.com/user-attachments/assets/c8175a32-b3ce-42e1-9d05-991566a9dbf7" />
 
-Discord bot responding to a user query regarding accounts for a specific customer ID.
+**Discord: list of customers**
 
 <img width="405" height="235" alt="Screenshot 2026-10-12 194127" src="https://github.com/user-attachments/assets/9ff26bbd-8c54-4f73-8930-3082655b55ad" />
 
-Discord bot responding to a user query listing all registered customers.
+**Angular accounts list**
 
-### Angular Frontend Dashboard
 <img width="1915" height="961" alt="Screenshot 2026-10-12 212036" src="https://github.com/user-attachments/assets/873513ac-8771-42f1-b276-2e27ae8dd019" />
 
-Angular 21 SPA displaying the accounts list, integrated with the API Gateway and styled with Bootstrap.
-
-Unit tests are written with Vitest and JSDOM:
-
-```bash
-cd angular-front
-npm run test
-```
-
----
-
 ## Contributing
-
-1. **Fork the repository** (`git fork`).
-2. **Create a feature branch**:
-   ```bash
-   git checkout -b feature/your-feature-name
-   ```
-3. **Commit your changes**:
-   ```bash
-   git commit -m "feat: implement feature description"
-   ```
-4. **Push to the branch**:
-   ```bash
-   git push origin feature/your-feature-name
-   ```
-5. **Open a Pull Request** against the `main` branch.
-
----
+1. Fork the repository and create a feature branch.
+2. Commit and push your changes.
+3. Open a pull request against `main`.
 
 ## License
-
-This project is currently marked as **Unlicensed**. Please refer to the repository owner for access, distribution, and contribution rights.
-
-## Credit requests
-
-See [docs/CREDIT.md](docs/CREDIT.md) for setup, demo accounts, test scenarios and architecture.
-
-
----
-
-## Additional Screenshots — December 2026
-
-The following screenshots document the completed credit-request workflow, account views, notification flow, service discovery, API documentation, and Keycloak configuration.
-
-### Credit Service API
-
-![Credit Service Swagger UI — endpoints](docs/images/credit-service-swagger-01.png)
-
-![Credit Service Swagger UI — request operations](docs/images/credit-service-swagger-02.png)
-
-![Credit Service Swagger UI — response examples](docs/images/credit-service-swagger-03.png)
-
-![Credit Service Swagger UI — additional API operations](docs/images/credit-service-swagger-04.png)
-
-### Credit Request Workflow
-
-![Client submitting a new credit request](docs/images/client-credit-request-submission.png)
-
-![Client account overview](docs/images/client-accounts-overview.png)
-
-![Client credit requests awaiting advisor review](docs/images/client-credit-requests-pending.png)
-
-![Account records overview](docs/images/accounts-records-overview.png)
-
-![Advisor credit management dashboard](docs/images/advisor-credit-management.png)
-
-![Client credit requests with accepted and rejected decisions](docs/images/client-credit-requests-decisions.png)
-
-### Notifications and Event Monitoring
-
-![Client notifications history](docs/images/notifications-history.png)
-
-![Notification Service Swagger UI](docs/images/notification-service-swagger.png)
-
-![Notification service runtime output](docs/images/notification-service-runtime.png)
-
-![Kafka topics and event monitoring](docs/images/kafka-topics-and-events.png)
-
-### Infrastructure and Identity Management
-
-![Eureka service registry](docs/images/eureka-service-registry.png)
-
-![Keycloak realm list](docs/images/keycloak-realms.png)
-
-![Keycloak Angular client configuration](docs/images/keycloak-angular-client.png)
-
-![Keycloak users](docs/images/keycloak-users.png)
-
-![Keycloak realm roles](docs/images/keycloak-realm-roles.png)
-
-### Project Structure
-
-![Project structure in the IDE](docs/images/project-structure.png)
-
+This project is currently unlicensed. Contact the repository owner about use, distribution and contributions.
